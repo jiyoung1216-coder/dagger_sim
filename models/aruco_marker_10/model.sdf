@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="aruco_marker_10">
+    <static>true</static>
+    <link name="link">
+      <visual name="visual">
+        <geometry><plane><size>0.3 0.3</size></plane></geometry>
+        <material>
+          <pbr><metal>
+            <albedo_map>materials/textures/marker_10.png</albedo_map>
+          </metal></pbr>
+        </material>
+      </link>
+    </link>
+  </model>
+</sdf>
