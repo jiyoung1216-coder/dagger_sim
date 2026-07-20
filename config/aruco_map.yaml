@@ -1,0 +1,32 @@
+# World-frame ground-truth poses of every ArUco marker in worlds/room_template.sdf.
+# Used by aruco_localizer_node.py (solvePnP) to turn a detected marker id + image
+# corners into a world-frame drone pose.
+#
+# dictionary: cv2.aruco.DICT_4X4_50 (see scripts/generate_aruco_markers.py)
+# marker_size_m: the marker's printed square side length, matches the
+#   <plane><size>0.3 0.3</size> in models/aruco_marker_*/model.sdf
+#
+# pose: [x, y, z, roll, pitch, yaw] in the room_template.sdf world frame,
+#   same convention as the SDF <pose> tags used to place each marker.
+
+dictionary: DICT_4X4_50
+marker_size_m: 0.3
+
+markers:
+  0:  { pose: [-4.0,  5.94, 1.2,  1.5708, 0.0,     0.0], wall: north }
+  1:  { pose: [ 0.0,  5.94, 1.2,  1.5708, 0.0,     0.0], wall: north }
+  2:  { pose: [ 4.0,  5.94, 1.2,  1.5708, 0.0,     0.0], wall: north }
+  3:  { pose: [ 5.94, -4.0, 1.2,  0.0,   -1.5708,  0.0], wall: east }
+  4:  { pose: [ 5.94,  0.0, 1.2,  0.0,   -1.5708,  0.0], wall: east }
+  5:  { pose: [ 5.94,  4.0, 1.2,  0.0,   -1.5708,  0.0], wall: east }
+  6:  { pose: [ 4.0,  -5.94, 1.2, -1.5708, 0.0,     0.0], wall: south }
+  7:  { pose: [ 0.0,  -5.94, 1.2, -1.5708, 0.0,     0.0], wall: south }
+  8:  { pose: [-4.0,  -5.94, 1.2, -1.5708, 0.0,     0.0], wall: south }
+  9:  { pose: [-5.94,  4.0, 1.2,  0.0,    1.5708,  0.0], wall: west }
+  10: { pose: [-5.94,  0.0, 1.2,  0.0,    1.5708,  0.0], wall: west }
+  11: { pose: [-5.94, -4.0, 1.2,  0.0,    1.5708,  0.0], wall: west }
+
+room:
+  size_m: [12.0, 12.0, 6.0]
+  start_pose: [-4.5, 0.0, 0.2, 0.0, 0.0, 0.0]
+  goal_pose: [4.5, 0.0, 0.2]

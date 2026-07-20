@@ -6,11 +6,16 @@
       <visual name="visual">
         <geometry><plane><size>0.3 0.3</size></plane></geometry>
         <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+          <specular>0.1 0.1 0.1 1</specular>
           <pbr><metal>
             <albedo_map>materials/textures/marker_6.png</albedo_map>
+            <roughness>1.0</roughness>
+            <metalness>0.0</metalness>
           </metal></pbr>
         </material>
-      </link>
+      </visual>
     </link>
   </model>
 </sdf>

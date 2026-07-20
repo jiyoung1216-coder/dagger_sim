@@ -1,0 +1,240 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <!--
+    12m x 12m room, 6m wall height. Interior spans x:[-6,6] y:[-6,6] z:[0,6].
+    12 ArUco markers (DICT_4X4_50, ids 0-11) are mounted flush on the
+    interior wall faces at z=1.2m, 3 per wall, evenly spaced.
+    5 static obstacle boxes are placed as a fixed test layout between the
+    start pose and the goal marker - episode_manager_node.py will later
+    replace these with randomized boxes spawned/removed per episode via
+    the world create/remove services instead of editing this file.
+
+    If a marker appears to face the wrong way (outward instead of into
+    the room) once you look at the depth/color camera feed, flip the
+    sign of that wall's roll/pitch value below.
+  -->
+  <world name="room_template">
+    <physics name="1ms" type="ignore">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"></plugin>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"></plugin>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"></plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"></plugin>
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"></plugin>
+
+    <scene>
+      <ambient>0.6 0.6 0.6 1</ambient>
+      <background>0.75 0.75 0.8 1</background>
+      <grid>false</grid>
+    </scene>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.3 0.3 0.3 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="floor">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision"><geometry><plane><normal>0 0 1</normal><size>12.4 12.4</size></plane></geometry></collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>12.4 12.4</size></plane></geometry>
+          <material>
+            <ambient>0.55 0.55 0.55 1</ambient>
+            <diffuse>0.55 0.55 0.55 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===== Walls (12m x 12m footprint, 6m tall, 0.1m thick) ===== -->
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0 6 3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>12.2 0.1 6</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>12.2 0.1 6</size></box></geometry>
+          <material>
+            <ambient>0.75 0.75 0.75 1</ambient>
+            <diffuse>0.75 0.75 0.75 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0 -6 3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>12.2 0.1 6</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>12.2 0.1 6</size></box></geometry>
+          <material>
+            <ambient>0.75 0.75 0.75 1</ambient>
+            <diffuse>0.75 0.75 0.75 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_east">
+      <static>true</static>
+      <pose>6 0 3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 12.2 6</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 12.2 6</size></box></geometry>
+          <material>
+            <ambient>0.75 0.75 0.75 1</ambient>
+            <diffuse>0.75 0.75 0.75 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-6 0 3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 12.2 6</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 12.2 6</size></box></geometry>
+          <material>
+            <ambient>0.75 0.75 0.75 1</ambient>
+            <diffuse>0.75 0.75 0.75 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===== ArUco markers: north wall (faces -Y), ids 0-2 ===== -->
+    <include>
+      <uri>model://aruco_marker_0</uri>
+      <pose>-4 5.94 1.2 1.5708 0 0</pose>
+    </include>
+    <include>
+      <uri>model://aruco_marker_1</uri>
+      <pose>0 5.94 1.2 1.5708 0 0</pose>
+    </include>
+    <include>
+      <uri>model://aruco_marker_2</uri>
+      <pose>4 5.94 1.2 1.5708 0 0</pose>
+    </include>
+
+    <!-- ===== ArUco markers: east wall (faces -X), ids 3-5 ===== -->
+    <include>
+      <uri>model://aruco_marker_3</uri>
+      <pose>5.94 -4 1.2 0 -1.5708 0</pose>
+    </include>
+    <include>
+      <uri>model://aruco_marker_4</uri>
+      <pose>5.94 0 1.2 0 -1.5708 0</pose>
+    </include>
+    <include>
+      <uri>model://aruco_marker_5</uri>
+      <pose>5.94 4 1.2 0 -1.5708 0</pose>
+    </include>
+
+    <!-- ===== ArUco markers: south wall (faces +Y), ids 6-8 ===== -->
+    <include>
+      <uri>model://aruco_marker_6</uri>
+      <pose>4 -5.94 1.2 -1.5708 0 0</pose>
+    </include>
+    <include>
+      <uri>model://aruco_marker_7</uri>
+      <pose>0 -5.94 1.2 -1.5708 0 0</pose>
+    </include>
+    <include>
+      <uri>model://aruco_marker_8</uri>
+      <pose>-4 -5.94 1.2 -1.5708 0 0</pose>
+    </include>
+
+    <!-- ===== ArUco markers: west wall (faces +X), ids 9-11 ===== -->
+    <include>
+      <uri>model://aruco_marker_9</uri>
+      <pose>-5.94 4 1.2 0 1.5708 0</pose>
+    </include>
+    <include>
+      <uri>model://aruco_marker_10</uri>
+      <pose>-5.94 0 1.2 0 1.5708 0</pose>
+    </include>
+    <include>
+      <uri>model://aruco_marker_11</uri>
+      <pose>-5.94 -4 1.2 0 1.5708 0</pose>
+    </include>
+
+    <!-- ===== Fixed test obstacles (placeholder for randomized DAgger episodes) ===== -->
+    <model name="obstacle_0">
+      <static>true</static>
+      <pose>-2.25 1.8 0.5 0 0 0.3</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 1.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 1.0</size></box></geometry></visual>
+      </link>
+    </model>
+    <model name="obstacle_1">
+      <static>true</static>
+      <pose>-0.75 -2.25 0.4 0 0 1.1</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.6 0.4 0.8</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.6 0.4 0.8</size></box></geometry></visual>
+      </link>
+    </model>
+    <model name="obstacle_2">
+      <static>true</static>
+      <pose>0.45 1.2 0.6 0 0 0.7</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.4 0.7 1.2</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.4 0.7 1.2</size></box></geometry></visual>
+      </link>
+    </model>
+    <model name="obstacle_3">
+      <static>true</static>
+      <pose>1.8 -0.9 0.3 0 0 2.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.7 0.5 0.6</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.7 0.5 0.6</size></box></geometry></visual>
+      </link>
+    </model>
+    <model name="obstacle_4">
+      <static>true</static>
+      <pose>3.0 2.25 0.45 0 0 1.5</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.9</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.9</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <!-- ===== Goal marker (visual only, no collision) ===== -->
+    <model name="goal_marker">
+      <static>true</static>
+      <pose>4.5 0 0.02 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry><cylinder><radius>0.3</radius><length>0.04</length></cylinder></geometry>
+          <material>
+            <ambient>0 1 0 1</ambient>
+            <diffuse>0 1 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===== Drone start pose ===== -->
+    <include>
+      <uri>model://iris_with_depth_camera</uri>
+      <pose>-4.5 0 0.2 0 0 0</pose>
+    </include>
+  </world>
+</sdf>
