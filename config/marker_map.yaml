@@ -1,20 +1,33 @@
-# ArUco 마커 월드 좌표 맵 (예시 - 실제 월드 배치에 맞게 수정 필요)
-# 단위: m, rad (yaw는 마커가 바라보는 방향)
+# ArUco 마커 월드 좌표 맵
+# worlds/room_template.sdf 의 <include><pose> 값을 그대로 옮긴 것 (x y z roll pitch yaw 순서)
+# 단위: m, rad
 
-marker_length: 0.15  # 마커 한 변의 길이 (m)
+marker_length: 0.3  # models/aruco_marker_N/model.sdf 의 <plane><size>와 일치 (0.15가 아니라 0.3!)
 
 markers:
-  0: {x: 2.0, y: 0.0, z: 1.0, roll: 0.0, pitch: 0.0, yaw: 3.14159}
-  1: {x: 4.0, y: 1.5, z: 1.0, roll: 0.0, pitch: 0.0, yaw: 3.14159}
-  2: {x: 4.0, y: -1.5, z: 1.0, roll: 0.0, pitch: 0.0, yaw: 3.14159}
-  3: {x: 6.0, y: 0.0, z: 1.5, roll: 0.0, pitch: 0.0, yaw: 3.14159}
-  # ... 회피 기동 중에도 시야에 들어오도록 밀도/배치 조정 필요
+  # 북쪽 벽 (y=5.94, -Y 방향을 바라봄), ids 0-2
+  0:  {x: -4,    y: 5.94,  z: 1.2, roll: 1.5708,  pitch: 0,      yaw: 0}
+  1:  {x: 0,     y: 5.94,  z: 1.2, roll: 1.5708,  pitch: 0,      yaw: 0}
+  2:  {x: 4,     y: 5.94,  z: 1.2, roll: 1.5708,  pitch: 0,      yaw: 0}
+  # 동쪽 벽 (x=5.94, -X 방향을 바라봄), ids 3-5
+  3:  {x: 5.94,  y: -4,    z: 1.2, roll: 0,       pitch: -1.5708, yaw: 0}
+  4:  {x: 5.94,  y: 0,     z: 1.2, roll: 0,       pitch: -1.5708, yaw: 0}
+  5:  {x: 5.94,  y: 4,     z: 1.2, roll: 0,       pitch: -1.5708, yaw: 0}
+  # 남쪽 벽 (y=-5.94, +Y 방향을 바라봄), ids 6-8
+  6:  {x: 4,     y: -5.94, z: 1.2, roll: -1.5708, pitch: 0,      yaw: 0}
+  7:  {x: 0,     y: -5.94, z: 1.2, roll: -1.5708, pitch: 0,      yaw: 0}
+  8:  {x: -4,    y: -5.94, z: 1.2, roll: -1.5708, pitch: 0,      yaw: 0}
+  # 서쪽 벽 (x=-5.94, +X 방향을 바라봄), ids 9-11
+  9:  {x: -5.94, y: 4,     z: 1.2, roll: 0,       pitch: 1.5708,  yaw: 0}
+  10: {x: -5.94, y: 0,     z: 1.2, roll: 0,       pitch: 1.5708,  yaw: 0}
+  11: {x: -5.94, y: -4,    z: 1.2, roll: 0,       pitch: 1.5708,  yaw: 0}
 
-# 카메라가 base_link 기준 어디에, 어떤 각도로 달려있는지 (SDF와 동일하게 맞출 것)
+# 카메라가 base_link(드론) 기준 어디에, 어떤 각도로 달려있는지
+# models/iris_with_depth_camera/model.sdf 의 depth_camera_link pose 값 (base_link 기준, 그대로 옮김)
 camera_extrinsic:
-  x: 0.1
+  x: 0.12
   y: 0.0
-  z: -0.03
+  z: 0.02
   roll: 0.0
   pitch: 0.0
   yaw: 0.0

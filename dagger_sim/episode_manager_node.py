@@ -57,6 +57,7 @@ class EpisodeManagerNode(Node):
         self.declare_parameter('goal_reach_threshold_m', 0.5)
         self.declare_parameter('set_pose_service', '')  # 비워두면 /world/{world_name}/set_pose 자동 생성
         self.declare_parameter('gz_service_timeout_ms', 2000)
+        self.declare_parameter('record_bag', True)  # 파이프라인 디버깅 중엔 false로 (디스크 아낌)
 
         p = self.get_parameter
         self.world_name = p('world_name').value
@@ -67,6 +68,7 @@ class EpisodeManagerNode(Node):
         self.episode_timeout = p('episode_timeout_sec').value
         self.goal_reach_threshold = p('goal_reach_threshold_m').value
         self.gz_timeout_ms = p('gz_service_timeout_ms').value
+        self.record_bag = p('record_bag').value
 
         set_pose_srv_name = p('set_pose_service').value
         if not set_pose_srv_name:
@@ -173,8 +175,17 @@ class EpisodeManagerNode(Node):
         self.pub_goal.publish(msg)
 
     def start_bag_recording(self):
+        if not self.record_bag:
+            self.get_logger().info('record_bag=False: bag 녹화 건너뜀 (디버깅 모드)')
+            self.bag_process = None
+            self.current_bag_path = None
+            return
+
         bag_path = os.path.join(self.bag_output_dir, f'episode_{self.episode_count:04d}_{int(time.time())}')
-        cmd = ['ros2', 'bag', 'record', '-o', bag_path, '--storage', 'mcap'] + self.bag_topics
+        cmd = [
+            'ros2', 'bag', 'record', '-o', bag_path, '--storage', 'mcap',
+            '--compression-mode', 'file', '--compression-format', 'zstd',
+        ] + self.bag_topics
         self.bag_process = subprocess.Popen(cmd)
         self.current_bag_path = bag_path
 

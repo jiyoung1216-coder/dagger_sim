@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""
+joystick_bridge_node.py
+
+MavProxy의 joystick 모듈이 우리 조종기 기종을 인식 못 하고,
+mavros/ArduPilot의 RC_CHANNELS_OVERRIDE는 텔레메트리(RC_CHANNELS,
+즉 /mavros/rc/in)에 절대 반영되지 않는 ArduPilot 자체의 제약 때문에,
+mavros/ArduPilot을 아예 거치지 않고 sim_teleop_node가 직접 구독할 수 있는
+mavros_msgs/RCIn 형식으로 조이스틱 값을 바로 발행한다.
+
+sim_teleop_node 쪽 rc_topic 파라미터를 이 노드가 발행하는 토픽으로
+바꿔주기만 하면 된다 (기본: /joystick/rc_in).
+
+설치:
+  pip install pygame --break-system-packages   (또는 sudo apt install python3-pygame)
+
+사용 전 확인:
+  jstest /dev/input/js0 로 axis 번호와 스틱 매핑을 먼저 확인할 것.
+  이 스크립트의 AXIS_MAP 기본값은 "축0=Roll, 축1=Pitch, 축2=Throttle, 축3=Yaw"
+  가정인데, 실제 조종기에서 확인된 매핑과 일치하면 그대로 사용.
+"""
+
+import time
+
+import pygame
+import rclpy
+from rclpy.node import Node
+from mavros_msgs.msg import RCIn
+
+# jstest 결과 보고 실제 축 번호에 맞게 조정하세요.
+# 값: (axis_index, invert)  invert=True면 방향 반대로
+AXIS_MAP = {
+    'roll':     (0, False),
+    'pitch':    (1, False),
+    'throttle': (2, False),
+    'yaw':      (3, False),
+}
+
+AXIS_RANGE = 32767.0        # pygame 조이스틱 axis 값 범위 (-1.0~1.0로 정규화된 값 기준이면 다름, 아래 참고)
+PWM_MIN = 1000
+PWM_MAX = 2000
+PWM_NEUTRAL = 1500
+
+
+class JoystickBridgeNode(Node):
+    def __init__(self):
+        super().__init__('joystick_bridge_node')
+
+        self.declare_parameter('rc_in_topic', '/joystick/rc_in')
+        self.declare_parameter('rate_hz', 20.0)
+        self.declare_parameter('joystick_index', 0)
+
+        rc_in_topic = self.get_parameter('rc_in_topic').value
+        rate_hz = self.get_parameter('rate_hz').value
+        joystick_index = self.get_parameter('joystick_index').value
+
+        pygame.init()
+        pygame.joystick.init()
+
+        if pygame.joystick.get_count() == 0:
+            self.get_logger().error('조이스틱을 찾을 수 없습니다. USB 연결 및 jstest로 인식 여부를 먼저 확인하세요.')
+            raise RuntimeError('No joystick found')
+
+        self.joystick = pygame.joystick.Joystick(joystick_index)
+        self.joystick.init()
+        self.get_logger().info(f'조이스틱 연결됨: {self.joystick.get_name()} (axes={self.joystick.get_numaxes()})')
+
+        self.pub_rc_in = self.create_publisher(RCIn, rc_in_topic, 10)
+
+        self.timer = self.create_timer(1.0 / rate_hz, self.timer_cb)
+
+    def axis_to_pwm(self, value, invert):
+        # pygame은 보통 -1.0 ~ 1.0 범위로 정규화된 값을 준다 (get_axis 사용 시).
+        if invert:
+            value = -value
+        value = max(-1.0, min(1.0, value))
+        pwm = PWM_NEUTRAL + value * (PWM_MAX - PWM_MIN) / 2.0
+        return int(pwm)
+
+    def timer_cb(self):
+        pygame.event.pump()  # pygame 이벤트 큐 갱신 (필수)
+
+        channels = [PWM_NEUTRAL] * 8
+        channels[2] = PWM_MIN  # throttle 기본은 최소값(안전) - 실제 값은 아래에서 덮어씀
+
+        for name, (axis_idx, invert) in AXIS_MAP.items():
+            if axis_idx >= self.joystick.get_numaxes():
+                continue
+            raw = self.joystick.get_axis(axis_idx)
+            pwm = self.axis_to_pwm(raw, invert)
+
+            if name == 'roll':
+                channels[0] = pwm
+            elif name == 'pitch':
+                channels[1] = pwm
+            elif name == 'throttle':
+                channels[2] = pwm
+            elif name == 'yaw':
+                channels[3] = pwm
+
+        msg = RCIn()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.rssi = 255
+        msg.channels = channels
+        self.pub_rc_in.publish(msg)
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = JoystickBridgeNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        pygame.quit()
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

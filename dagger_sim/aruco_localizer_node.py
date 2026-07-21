@@ -68,6 +68,20 @@ def rvec_tvec_to_matrix(rvec, tvec):
     return T
 
 
+# OpenCV solvePnP는 "optical frame" 기준으로 결과를 준다 (Z=화면 안쪽, X=오른쪽, Y=아래쪽).
+# 반면 marker_map.yaml의 좌표, camera_extrinsic은 로봇/Gazebo 표준 "body frame"
+# (X=정면, Y=왼쪽, Z=위쪽) 기준이다. 이 둘을 안 맞추면 축이 뒤바뀐 값이 나온다.
+# optical frame의 한 점을 body frame 좌표로 바꾸는 고정 회전:
+#   body_X = optical_Z, body_Y = -optical_X, body_Z = -optical_Y
+_OPTICAL_TO_BODY_ROT = np.array([
+    [0.0,  0.0, 1.0],
+    [-1.0, 0.0, 0.0],
+    [0.0, -1.0, 0.0],
+])
+_OPTICAL_TO_BODY = np.eye(4)
+_OPTICAL_TO_BODY[:3, :3] = _OPTICAL_TO_BODY_ROT
+
+
 def matrix_to_quaternion(R):
     """3x3 회전행렬 -> (x, y, z, w) 쿼터니언"""
     trace = np.trace(R)
@@ -236,7 +250,8 @@ class ArucoLocalizerNode(Node):
             if dist >= best_dist:
                 continue  # 더 가까운(=신뢰도 높은) 마커만 채택
 
-            T_cam_marker = rvec_tvec_to_matrix(rvec, tvec)
+            T_cam_optical_marker = rvec_tvec_to_matrix(rvec, tvec)
+            T_cam_marker = _OPTICAL_TO_BODY @ T_cam_optical_marker  # optical -> body frame 보정
             T_world_marker = self.marker_world_poses[marker_id]
 
             T_world_cam = T_world_marker @ invert_transform(T_cam_marker)

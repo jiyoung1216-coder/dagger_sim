@@ -10,9 +10,8 @@ sim.launch.py
 
 전제:
   - Gazebo(gz sim) + ArduPilot SITL + mavros는 이미 별도로 켜져 있다고 가정
-    (지금까지 워크플로우가 그렇게 되어 있으므로 여기서는 따로 켜지 않음.
-     한 런치로 합치고 싶으면 나중에 IncludeLaunchDescription으로 추가하면 됨)
   - world 이름은 room_template (arg로 바꿀 수 있음)
+  - 드론 entity 이름은 iris_with_depth_camera (gz topic -l 로 확인된 실제 이름)
 
 사용법:
   ros2 launch dagger_sim sim.launch.py
@@ -41,21 +40,32 @@ def generate_launch_description():
         description='시뮬레이션 시간 사용 여부 (실기체 이식 시 false로 변경)'
     )
     drone_entity_name_arg = DeclareLaunchArgument(
-        'drone_entity_name', default_value='iris',
-        description='Gazebo 안에서 드론 모델의 entity 이름'
+        'drone_entity_name', default_value='iris_with_depth_camera',
+        description='Gazebo 안에서 드론 모델의 entity 이름 (gz topic -l 로 확인됨)'
+    )
+
+    bag_output_dir_arg = DeclareLaunchArgument(
+        'bag_output_dir', default_value=os.path.join(os.path.expanduser('~'), 'dagger_bags'),
+        description='rosbag 저장 경로 (NVMe 장착 전까지는 홈 디렉토리 사용)'
+    )
+    record_bag_arg = DeclareLaunchArgument(
+        'record_bag', default_value='true',
+        description='true면 에피소드마다 bag 녹화. 파이프라인 디버깅 중엔 false 권장 (디스크 절약)'
     )
 
     world_name = LaunchConfiguration('world_name')
     use_sim_time = LaunchConfiguration('use_sim_time')
     drone_entity_name = LaunchConfiguration('drone_entity_name')
+    bag_output_dir = LaunchConfiguration('bag_output_dir')
+    record_bag = LaunchConfiguration('record_bag')
 
     # ---- config 파일 경로 ----
     marker_map_path = os.path.join(pkg_share, 'config', 'marker_map.yaml')
     episode_layouts_path = os.path.join(pkg_share, 'config', 'episode_layouts.yaml')
 
     # ---- 1. 카메라 gz <-> ROS2 브릿지 ----
-    # 실제 카메라 SDF의 gz 토픽명이 다르면 아래 좌변(gz 쪽)을 맞춰서 고쳐야 함.
-    # 우변(ROS2 쪽) 토픽명은 우리 노드들의 기본 파라미터(image_topic 등)와 일치시켜둠.
+    # gz topic -l 로 확인된 실제 토픽명(/color_camera, /camera_info, /depth_camera)을
+    # remappings로 우리 노드들이 기대하는 이름(/camera/image_raw 등)으로 republish 한다.
     camera_bridge_node = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
@@ -63,9 +73,15 @@ def generate_launch_description():
         output='screen',
         parameters=[{'use_sim_time': use_sim_time}],
         arguments=[
-            '/camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
-            '/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-            '/camera/depth/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+            '/color_camera@sensor_msgs/msg/Image[gz.msgs.Image',
+            '/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            '/depth_camera@sensor_msgs/msg/Image[gz.msgs.Image',
+            '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+        ],
+        remappings=[
+            ('/color_camera', '/camera/image_raw'),
+            ('/camera_info', '/camera/camera_info'),
+            ('/depth_camera', '/camera/depth/image_raw'),
         ],
     )
 
@@ -77,8 +93,8 @@ def generate_launch_description():
         output='screen',
         parameters=[{
             'use_sim_time': use_sim_time,
+            'rc_topic': '/joystick/rc_in',
             # RC 채널 매핑/데드존/워치독은 필요시 여기서 오버라이드
-            # 'rc_topic': '/mavros/rc/in',
             # 'deadzone_pwm': 30,
             # 'watchdog_timeout_sec': 0.5,
         }],
@@ -122,6 +138,8 @@ def generate_launch_description():
             'world_name': world_name,
             'drone_entity_name': drone_entity_name,
             'layouts_config_path': episode_layouts_path,
+            'bag_output_dir': bag_output_dir,
+            'record_bag': record_bag,
         }],
     )
 
@@ -129,6 +147,8 @@ def generate_launch_description():
         world_name_arg,
         use_sim_time_arg,
         drone_entity_name_arg,
+        bag_output_dir_arg,
+        record_bag_arg,
         camera_bridge_node,
         sim_teleop_node,
         aruco_localizer_node,

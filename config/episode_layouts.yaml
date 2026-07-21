@@ -1,31 +1,58 @@
 # 사전 정의된 배치 패턴들 (1단계: 이 중에서 launch 시 랜덤 선택)
-# entity_name은 world SDF에 이미 스폰되어 있는 모델 이름과 정확히 일치해야 함
+#
+# entity_name은 room_template.sdf 에 실제로 스폰되어 있는 이름과 정확히 일치해야 함:
+#   obstacle_0, obstacle_1, obstacle_2, obstacle_3, obstacle_4  (grep으로 확인됨)
+#
+# 방 크기가 대략 x,y = -5.94 ~ 5.94 (벽 위치 기준) 이므로 시작/목표 지점이
+# 이 범위 안에 있어야 함. goal_pose는 SDF의 goal_marker 위치(4.5, 0)와 맞췄음.
+#
+# 주의: obstacle_0~4의 아래 pose 값은 아직 "이 정도면 되겠지" 예시 값입니다.
+# 실제 room_template.sdf에서 obstacle_0~4의 원래 <pose>를 한 번 확인해서
+# (또는 직접 Gazebo에서 눈으로 보면서) 시작점-목표점 사이 통로에 자연스럽게
+# 걸리도록 좌표를 다시 조정해주세요.
 
 layouts:
   - id: pattern_A_straight_corridor
-    start_pose: {x: 0.0, y: 0.0, z: 1.0, yaw: 0.0}
-    goal_pose:  {x: 8.0, y: 0.0, z: 1.0}
+    start_pose: {x: -4.5, y: 0.0, z: 1.0, yaw: 0.0}
+    goal_pose:  {x: 4.5,  y: 0.0, z: 1.0}
     obstacles:
-      - entity_name: obstacle_box_1
-        pose: {x: 3.0, y: 0.5, z: 0.5}
-      - entity_name: obstacle_box_2
-        pose: {x: 5.0, y: -0.5, z: 0.5}
+      - entity_name: obstacle_0
+        pose: {x: -1.5, y: 0.8, z: 0.5}
+      - entity_name: obstacle_1
+        pose: {x: 1.5,  y: -0.8, z: 0.5}
+      - entity_name: obstacle_2
+        pose: {x: 3.0,  y: 3.0, z: 0.5}   # 사용 안 함 (경로에서 멀리 치워둠)
+      - entity_name: obstacle_3
+        pose: {x: -3.0, y: 3.0, z: 0.5}   # 사용 안 함
+      - entity_name: obstacle_4
+        pose: {x: 0.0,  y: 3.0, z: 0.5}   # 사용 안 함
 
   - id: pattern_B_zigzag
-    start_pose: {x: 0.0, y: 0.0, z: 1.0, yaw: 0.0}
-    goal_pose:  {x: 8.0, y: 1.0, z: 1.0}
+    start_pose: {x: -4.5, y: 0.0, z: 1.0, yaw: 0.0}
+    goal_pose:  {x: 4.5,  y: 1.0, z: 1.0}
     obstacles:
-      - entity_name: obstacle_box_1
-        pose: {x: 2.5, y: -0.8, z: 0.5}
-      - entity_name: obstacle_box_2
-        pose: {x: 5.0, y: 0.8, z: 0.5}
-      - entity_name: obstacle_box_3
-        pose: {x: 6.5, y: -0.5, z: 0.5}
+      - entity_name: obstacle_0
+        pose: {x: -2.5, y: -0.8, z: 0.5}
+      - entity_name: obstacle_1
+        pose: {x: 0.0,  y: 0.8,  z: 0.5}
+      - entity_name: obstacle_2
+        pose: {x: 2.5,  y: -0.5, z: 0.5}
+      - entity_name: obstacle_3
+        pose: {x: -3.0, y: 3.0,  z: 0.5}  # 사용 안 함
+      - entity_name: obstacle_4
+        pose: {x: 0.0,  y: 3.0,  z: 0.5}  # 사용 안 함
 
   - id: pattern_C_open_with_pole
-    start_pose: {x: 0.0, y: 0.0, z: 1.0, yaw: 0.0}
-    goal_pose:  {x: 8.0, y: 0.0, z: 1.0}
+    start_pose: {x: -4.5, y: 0.0, z: 1.0, yaw: 0.0}
+    goal_pose:  {x: 4.5,  y: 0.0, z: 1.0}
     obstacles:
-      - entity_name: obstacle_box_1
-        pose: {x: 4.0, y: 0.0, z: 0.5}
-  # 패턴 더 추가하면서 obstacle_box_N 개수만큼 world SDF에도 미리 스폰해둘 것
+      - entity_name: obstacle_0
+        pose: {x: 0.0,  y: 0.0, z: 0.5}
+      - entity_name: obstacle_1
+        pose: {x: -3.0, y: 3.0, z: 0.5}  # 사용 안 함
+      - entity_name: obstacle_2
+        pose: {x: -3.0, y: -3.0, z: 0.5} # 사용 안 함
+      - entity_name: obstacle_3
+        pose: {x: 3.0,  y: 3.0, z: 0.5}  # 사용 안 함
+      - entity_name: obstacle_4
+        pose: {x: 3.0,  y: -3.0, z: 0.5} # 사용 안 함
