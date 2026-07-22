@@ -2,14 +2,23 @@
 """
 joystick_bridge_node.py
 
-MavProxy의 joystick 모듈이 우리 조종기 기종을 인식 못 하고,
-mavros/ArduPilot의 RC_CHANNELS_OVERRIDE는 텔레메트리(RC_CHANNELS,
-즉 /mavros/rc/in)에 절대 반영되지 않는 ArduPilot 자체의 제약 때문에,
-mavros/ArduPilot을 아예 거치지 않고 sim_teleop_node가 직접 구독할 수 있는
-mavros_msgs/RCIn 형식으로 조이스틱 값을 바로 발행한다.
+USB 조종기(게임패드로 인식된 것)를 pygame으로 읽어서 두 곳에 동시 발행한다:
 
-sim_teleop_node 쪽 rc_topic 파라미터를 이 노드가 발행하는 토픽으로
-바꿔주기만 하면 된다 (기본: /joystick/rc_in).
+  1. /mavros/rc/override (mavros_msgs/OverrideRCIn)
+     -> ArduPilot 쪽에 "진짜 조종간 입력"으로 반영됨. 이게 있어야 ArduPilot의
+        내부 상태(land-detector, ground-idle 자동 disarm 로직 등)가 실제
+        스틱 움직임을 인식한다. 주의: 이 값은 mavros_msgs.RC_CHANNELS
+        텔레메트리(/mavros/rc/in)에는 절대 다시 나타나지 않는다 (ArduPilot
+        자체의 제약 - override는 제어에는 반영되지만 텔레메트리엔 안 보임).
+        그래서 /mavros/rc/in echo로는 override가 되는지 확인할 수 없다.
+
+  2. /joystick/rc_in (mavros_msgs/RCIn, sim_teleop_node 전용)
+     -> 1번 이유 때문에 sim_teleop_node가 /mavros/rc/in을 봐서는 조종값을
+        절대 못 받으므로, sim_teleop_node는 이 토픽을 rc_topic 파라미터로
+        직접 구독하도록 launch에서 설정되어 있다.
+
+즉 ArduPilot 쪽 안전로직(1번)과 우리 학습라벨 계산(2번)에 각각 필요한 값을
+같은 조이스틱 입력으로부터 동시에 만들어서 보내는 구조.
 
 설치:
   pip install pygame --break-system-packages   (또는 sudo apt install python3-pygame)
@@ -25,7 +34,7 @@ import time
 import pygame
 import rclpy
 from rclpy.node import Node
-from mavros_msgs.msg import RCIn
+from mavros_msgs.msg import RCIn, OverrideRCIn
 
 # jstest 결과 보고 실제 축 번호에 맞게 조정하세요.
 # 값: (axis_index, invert)  invert=True면 방향 반대로
@@ -47,10 +56,12 @@ class JoystickBridgeNode(Node):
         super().__init__('joystick_bridge_node')
 
         self.declare_parameter('rc_in_topic', '/joystick/rc_in')
+        self.declare_parameter('override_topic', '/mavros/rc/override')
         self.declare_parameter('rate_hz', 20.0)
         self.declare_parameter('joystick_index', 0)
 
         rc_in_topic = self.get_parameter('rc_in_topic').value
+        override_topic = self.get_parameter('override_topic').value
         rate_hz = self.get_parameter('rate_hz').value
         joystick_index = self.get_parameter('joystick_index').value
 
@@ -66,6 +77,7 @@ class JoystickBridgeNode(Node):
         self.get_logger().info(f'조이스틱 연결됨: {self.joystick.get_name()} (axes={self.joystick.get_numaxes()})')
 
         self.pub_rc_in = self.create_publisher(RCIn, rc_in_topic, 10)
+        self.pub_override = self.create_publisher(OverrideRCIn, override_topic, 10)
 
         self.timer = self.create_timer(1.0 / rate_hz, self.timer_cb)
 
@@ -98,11 +110,22 @@ class JoystickBridgeNode(Node):
             elif name == 'yaw':
                 channels[3] = pwm
 
-        msg = RCIn()
-        msg.header.stamp = self.get_clock().now().to_msg()
-        msg.rssi = 255
-        msg.channels = channels
-        self.pub_rc_in.publish(msg)
+        stamp = self.get_clock().now().to_msg()
+
+        # 1) sim_teleop_node용 (학습 라벨 계산)
+        rc_in_msg = RCIn()
+        rc_in_msg.header.stamp = stamp
+        rc_in_msg.rssi = 255
+        rc_in_msg.channels = channels
+        self.pub_rc_in.publish(rc_in_msg)
+
+        # 2) ArduPilot용 override (arm/land-detector가 실제 스틱을 인식하게 함)
+        # mavros_msgs/OverrideRCIn.channels 는 길이 18 고정, NO_OVERRIDE(65535)면 "그 채널은 그대로 둠"
+        override_msg = OverrideRCIn()
+        override_channels = [65535] * 18  # 65535 = "이 채널은 override 안 함" (mavros_msgs 버전 무관하게 안전한 리터럴)
+        override_channels[0:4] = channels[0:4]
+        override_msg.channels = override_channels
+        self.pub_override.publish(override_msg)
 
 
 def main(args=None):
