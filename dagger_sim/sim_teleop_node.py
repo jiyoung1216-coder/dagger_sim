@@ -13,12 +13,22 @@ RC 입력(mavros_msgs/RCIn, PWM 1000~2000)을 받아서
   ch4 = Yaw      -> yaw_rate
 
 20Hz 주기 실행, 데드존 적용, 0.5초 워치독(신호 끊기면 즉시 정지 명령).
+
+게이팅(/teleop/enabled):
+  episode_manager_node가 이륙(takeoff) 시퀀스를 진행하는 동안에는
+  이 노드가 계속 setpoint(특히 vz=0 hover 명령)를 20Hz로 쏘고 있으면
+  ArduCopter GUIDED 모드가 가장 최근 setpoint를 우선시하기 때문에
+  NAV_TAKEOFF 상승 목표가 그 즉시 덮어써져서 이륙이 무산되는 문제가 있었다.
+  이를 막기 위해 /teleop/enabled (std_msgs/Bool) 토픽을 구독해서
+  False인 동안에는 setpoint/label 발행 자체를 완전히 건너뛴다.
+  기본값은 True (독립적으로 이 노드만 테스트할 때는 그대로 동작).
 """
 
 import rclpy
 from rclpy.node import Node
 from mavros_msgs.msg import RCIn, PositionTarget
 from geometry_msgs.msg import TwistStamped
+from std_msgs.msg import Bool
 
 
 class SimTeleopNode(Node):
@@ -29,10 +39,16 @@ class SimTeleopNode(Node):
         self.declare_parameter('rc_topic', '/mavros/rc/in')
         self.declare_parameter('setpoint_topic', '/mavros/setpoint_raw/local')
         self.declare_parameter('label_topic', '/teleop/cmd_vel_label')
+        self.declare_parameter('enable_topic', '/teleop/enabled')
 
         self.declare_parameter('rate_hz', 20.0)
         self.declare_parameter('deadzone_pwm', 30)
         self.declare_parameter('watchdog_timeout_sec', 0.5)
+
+        # 노드 시작 시 기본 활성화 여부.
+        # episode_manager_node와 함께 쓸 때는 launch에서 False로 넘기고,
+        # episode_manager가 이륙 완료 후 True로 전환하는 걸 권장.
+        self.declare_parameter('enabled_default', True)
 
         # PWM 채널 인덱스 (0-based, mavros RCIn.channels 배열 기준)
         self.declare_parameter('ch_roll', 0)
@@ -56,6 +72,7 @@ class SimTeleopNode(Node):
         self.rc_topic = p('rc_topic').value
         self.setpoint_topic = p('setpoint_topic').value
         self.label_topic = p('label_topic').value
+        self.enable_topic = p('enable_topic').value
         self.rate_hz = p('rate_hz').value
         self.deadzone = p('deadzone_pwm').value
         self.watchdog_timeout = p('watchdog_timeout_sec').value
@@ -77,8 +94,11 @@ class SimTeleopNode(Node):
         self.max_vz = p('max_vz').value
         self.max_yaw_rate = p('max_yaw_rate').value
 
+        self.enabled = bool(p('enabled_default').value)
+
         # ---- pub/sub ----
         self.sub_rc = self.create_subscription(RCIn, self.rc_topic, self.rc_cb, 10)
+        self.sub_enable = self.create_subscription(Bool, self.enable_topic, self.enable_cb, 10)
         self.pub_setpoint = self.create_publisher(PositionTarget, self.setpoint_topic, 10)
         self.pub_label = self.create_publisher(TwistStamped, self.label_topic, 10)
 
@@ -90,8 +110,14 @@ class SimTeleopNode(Node):
 
         self.get_logger().info(
             f'sim_teleop_node started: rc={self.rc_topic} -> setpoint={self.setpoint_topic}, '
-            f'label={self.label_topic}, rate={self.rate_hz}Hz'
+            f'label={self.label_topic}, rate={self.rate_hz}Hz, enable_topic={self.enable_topic}, '
+            f'enabled_default={self.enabled}'
         )
+
+    def enable_cb(self, msg: Bool):
+        if msg.data != self.enabled:
+            self.get_logger().info(f'teleop {"활성화" if msg.data else "비활성화"} (/{self.enable_topic})')
+        self.enabled = msg.data
 
     def rc_cb(self, msg: RCIn):
         self.last_channels = list(msg.channels)
@@ -114,6 +140,12 @@ class SimTeleopNode(Node):
         return ratio * max_val
 
     def timer_cb(self):
+        if not self.enabled:
+            # 게이팅 비활성 상태: setpoint를 아예 발행하지 않는다.
+            # (episode_manager_node가 이륙 시퀀스를 진행 중일 수 있으므로
+            #  여기서 vz=0 같은 값을 보내면 NAV_TAKEOFF와 경합해 이륙이 무산될 수 있음)
+            return
+
         now = self.get_clock().now()
         elapsed = (now - self.last_rc_time).nanoseconds / 1e9
 

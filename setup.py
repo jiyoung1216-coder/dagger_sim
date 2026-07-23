@@ -30,6 +30,7 @@ setup(
             'policy_inference_node = dagger_sim.policy_inference_node:main',
             'episode_manager_node = dagger_sim.episode_manager_node:main',
             'joystick_bridge_node = dagger_sim.joystick_bridge_node:main',
+            'keyboard_teleop_node = dagger_sim.keyboard_teleop_node:main',
         ],
     },
 )
